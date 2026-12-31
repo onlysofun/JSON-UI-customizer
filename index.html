@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JSON UI Customizer</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-family: Arial, sans-serif;
+            background-color: #000000;
+            margin: 0;
+            padding: 10px;
+        }
+
+        .previewContainer {
+            position: relative;
+            display: inline-block;
+            width: 100%;
+            max-width: 100%;
+        }
+
+        #imagePreview {
+            width: 100%;
+            display: none;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            border-radius: 6px;
+        }
+
+        .button {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            display: none;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+            image-rendering: pixelated;
+            cursor: pointer;
+        }
+        .uploadContainer {
+            border: 2px solid #2c2c2c;
+            border-radius: 10px;
+            background-color: #121212;
+            margin-bottom: 20px;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .customizationPanel {
+            border: 2px solid #2c2c2c;
+            border-radius: 10px;
+            display: none;
+            background-color: #121212;
+            margin-bottom: 20px;
+            text-align: center;
+            padding: 15px;
+            width: 95%;
+            box-sizing: border-box;
+        }
+
+        .slider {
+            width: 100%;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        h2 {
+            color: white;
+        }
+        p {
+            color: white;
+        }      
+    </style>
+</head>
+<body>
+
+    <div class="previewContainer" id="previewContainer">
+        <img id="imagePreview" alt="Screenshot preview">
+        <img src="button.png" class="button" id="uiButton">
+    </div>
+
+    <div class="uploadContainer">
+        <p>Select an in-game screenshot of your controls:</p>
+        <input type="file" id="imageInput" accept="image/*">
+    </div>
+
+    <div class="customizationPanel">
+       <h2>JSON UI customizer</h2>
+        <p>"position": <span id="Pos">["0%","0%"]</span></p>
+        <input type="range" class="slider" min="-50" max="50" step="0.01" value="0" id="PosX">
+        <input type="range" class="slider" min="-50" max="50" step="0.01" value="0" id="PosY">
+        <p>"anchor_from": "center"<br>"anchor_to": "center"</p>
+        <p>"size": <span id="sTxt"></span></p>
+        <input type="range" class="slider" min="0" max="200" step="0.01" value="20" id="Size">
+        <p>Safe Screen Area: <span id="ssa">100</span></p>
+        <input type="range" class="slider" min="0" max="100" step="0.1" value="100" id="Area">
+        <button onclick="nextHotkey()">Duplicate Button</button> 
+    </div>
+
+    <button id="startBtn">Fullscreen</button>
+
+    <script>
+        const imageInput = document.getElementById('imageInput');
+        const imagePreview = document.getElementById('imagePreview');
+        const uiButton = document.getElementById('uiButton');
+        const previewContainer = document.getElementById('previewContainer');
+        const uploadPanel = document.querySelector('.uploadContainer');
+        const customizationPanel = document.querySelector('.customizationPanel');
+        const ssaSlider = document.getElementById('Area');
+        const ssaOutput = document.getElementById('ssa');
+        const pos = document.getElementById('Pos');
+        const posX = document.getElementById('PosX');
+        const posY = document.getElementById('PosY');
+        const Size = document.getElementById('Size');
+        const sTxt = document.getElementById('sTxt');
+
+        let activeButton = uiButton; 
+
+        function getPercentVal(styleVal) {
+            if (!styleVal) return 0;
+            return parseFloat(styleVal) - 50;
+        }
+
+        function setActiveButton(element) {
+            if (activeButton) {
+                activeButton.classList.remove('active');
+            }
+            
+            activeButton = element;
+            activeButton.classList.add('active');
+
+            posX.value = getPercentVal(activeButton.style.left);
+            posY.value = getPercentVal(activeButton.style.top);
+            
+            const currentWidthPercent = parseFloat(activeButton.style.width) || 0;
+            Size.value = (currentWidthPercent * imagePreview.clientWidth) / 100 || 20;
+
+            updateValue();
+        }
+
+        uiButton.addEventListener('click', function() {
+            setActiveButton(uiButton);
+        });
+
+        function nextHotkey() {
+            const clone = uiButton.cloneNode(true);
+            clone.removeAttribute('id');
+            clone.style.left = '50%';
+            clone.style.top = '50%';
+            previewContainer.appendChild(clone);
+            clone.addEventListener('click', function() {
+                setActiveButton(clone);
+            });
+            
+            setActiveButton(clone);
+        }
+
+        function updateValue() {
+            if (!activeButton) return;
+
+            const xVal = parseFloat(posX.value);
+            const yVal = parseFloat(posY.value);
+            const ssaVal = parseFloat(ssaSlider.value);
+
+            const denominator = 111 / (100 + 0.11 * ssaVal);
+            const calcX = (xVal * denominator).toFixed(2);
+            const calcY = (yVal * denominator).toFixed(2);
+            const calcSX = (Size.value / imagePreview.clientWidth * 100);
+            const calcSY = (Size.value / imagePreview.clientHeight * 100);
+
+            activeButton.style.left = (xVal + 50) + '%';
+            activeButton.style.top = (yVal + 50) + '%';
+            activeButton.style.width = calcSX + '%';
+            activeButton.style.height = calcSY + '%';
+
+            pos.textContent = `["${calcX}%", "${calcY}%"]`;
+            sTxt.textContent = `["${(calcSX * denominator).toFixed(2)}%","${(calcSY * denominator).toFixed(2)}%"]`;
+        }
+
+        imageInput.addEventListener('change', function(event) {
+            const file = event.target.files[0];
+            
+            if (file) {
+                if (imagePreview.src && imagePreview.src.startsWith('blob:')) {
+                    URL.revokeObjectURL(imagePreview.src);
+                }
+                imagePreview.src = URL.createObjectURL(file);
+                imagePreview.style.display = 'block';
+                uiButton.style.display = 'block';
+                uploadPanel.style.display = 'none';
+                customizationPanel.style.display = 'block';
+                
+                setTimeout(() => {
+                    uiButton.style.width = (20 / imagePreview.clientWidth * 100) + '%';
+                    uiButton.style.height = (20 / imagePreview.clientHeight * 100) + '%';
+                    setActiveButton(uiButton);
+                    updateValue();
+                }, 100);
+            }
+        });
+
+        posX.addEventListener('input', updateValue);
+        posY.addEventListener('input', updateValue);
+
+        ssaSlider.addEventListener('input', function() {
+            ssaOutput.textContent = this.value;
+            updateValue();
+        });
+
+        Size.addEventListener('input', updateValue);
+
+        document.getElementById('startBtn').addEventListener('click', async () => {
+            try {
+                const element = document.documentElement;
+                if (element.requestFullscreen) {
+                    await element.requestFullscreen();
+                } else if (element.webkitRequestFullscreen) {
+                    await element.webkitRequestFullscreen();
+                } else if (element.msRequestFullscreen) {
+                    await element.msRequestFullscreen();
+                }
+            } catch (error) {
+                console.error("Failed to engage full-screen:", error);
+            }
+        });
+    </script>
+</body>
+</html>
